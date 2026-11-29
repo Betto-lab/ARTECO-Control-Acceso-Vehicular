@@ -34,7 +34,8 @@
         object: "{{ item.key }}"
         src: "{{ frontend_source }}/{{ item.key }}"
         mode: put
-        content_type: "{{ item.content_type }}"
+        headers:
+          ContentType: "{{ item.content_type }}"
         encrypt: true
       loop: "{{ frontend_assets }}"
       loop_control:
@@ -49,7 +50,8 @@
           window.ARTECO_CONFIG = {{ {'api_url': api_url,
           'environment': environment | default('dev')} | to_json }};
         mode: put
-        content_type: application/javascript; charset=utf-8
+        headers:
+          ContentType: application/javascript; charset=utf-8
         encrypt: true
 
     - name: Invalidar caché de CloudFront
