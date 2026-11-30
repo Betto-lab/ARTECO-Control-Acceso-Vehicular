@@ -73,6 +73,8 @@ El cierre seguro y la evidencia previa a cualquier eliminación están descritos
 
 El flujo de aprobación de `development` hacia `main` está definido en [docs/PROMOTION.md](docs/PROMOTION.md).
 
+La validación de solo lectura del frontend y la API desplegados está documentada en [docs/SMOKE_TESTS.md](docs/SMOKE_TESTS.md).
+
 ## Estructura completa
 
 ```text
