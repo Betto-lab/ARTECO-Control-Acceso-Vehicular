@@ -2,12 +2,10 @@
 
 Repositorio académico para evolucionar una base serverless de AWS hacia el proyecto ARTECO. El objetivo es recibir y procesar eventos de ingreso y salida vehicular con infraestructura definida en Terraform.
 
-> **Estado: backend DEV funcional y persistente.** API Gateway, Lambda y Aurora
-> autorizan vehículos y conservan los eventos reales. El frontend está definido
-> para publicarse de forma privada con S3, CloudFront, Terraform y Ansible.
-
-La publicación del frontend sigue pendiente: el `apply` del 26 de noviembre
-falló por permisos IAM y Ansible no se ejecutó. Ver [evidencias](docs/EVIDENCE.md).
+> **Estado: DEV funcional y persistente.** CloudFront, S3, API Gateway, Lambda y
+> Aurora forman una demostración integrada. QA y PROD cuentan con configuración,
+> state y controles de promoción separados; sus despliegues permanecen manuales
+> para evitar consumo accidental.
 
 ## Alcance disponible
 
@@ -54,6 +52,12 @@ docker run --rm -v "${PWD}:/repo" bridgecrew/checkov:latest -d /repo/terraform -
 
 Los comandos anteriores validan código y configuración local. No modifican los recursos desplegados en AWS.
 
+Antes de promover cambios entre ambientes también debe ejecutarse:
+
+```powershell
+python scripts/validate_environment_promotion.py
+```
+
 ## Seguridad corregida
 
 | Regla | Corrección |
@@ -66,6 +70,8 @@ Consulta [docs/ARTECO.md](docs/ARTECO.md) para el alcance real y los pendientes.
 La estrategia de DEV, QA y PROD, junto con los supuestos de capacidad y SLA, está documentada en [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md).
 
 El cierre seguro y la evidencia previa a cualquier eliminación están descritos en [docs/DESTROY.md](docs/DESTROY.md).
+
+El flujo de aprobación de `development` hacia `main` está definido en [docs/PROMOTION.md](docs/PROMOTION.md).
 
 ## Estructura completa
 
