@@ -26,8 +26,8 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.16.4"
-      - name: Format
-        run: terraform -chdir=terraform fmt -check
+      - name: Format Terraform and environment files
+        run: terraform fmt -check -recursive
       - name: Initialize without backend
         run: terraform -chdir=terraform init -backend=false
       - name: Validate
