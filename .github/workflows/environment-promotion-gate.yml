@@ -1,0 +1,57 @@
+name: ARTECO - Control de promoción
+
+on:
+  pull_request:
+    branches:
+      - main
+      - development
+    paths:
+      - "environments/**"
+      - "terraform/**"
+      - "scripts/validate_environment_promotion.py"
+      - "tests/test_environment_promotion.py"
+      - ".github/workflows/environment-promotion-gate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolation:
+    name: Aislamiento DEV QA PROD
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validar promoción de ambientes
+        run: python scripts/validate_environment_promotion.py
+
+      - name: Ejecutar pruebas de guardrails
+        run: python -m unittest tests.test_environment_promotion -v
+
+  terraform:
+    name: Terraform reproducible
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+
+      - name: Instalar Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.16.4"
+
+      - name: Verificar formato
+        run: terraform fmt -check -recursive
+
+      - name: Inicializar sin backend
+        run: terraform -chdir=terraform init -backend=false -input=false
+
+      - name: Validar configuración
+        run: terraform -chdir=terraform validate
