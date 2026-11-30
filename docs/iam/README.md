@@ -31,3 +31,10 @@ crear el control de acceso de CloudFront ni actualizar el ciclo de vida S3.
 La primera ejecución puede revelar alguna acción de lectura adicional exigida
 por el proveedor AWS. Si ocurre, se debe agregar solo la acción indicada por el
 error, volver a validar y documentar el cambio.
+
+## Confianza OIDC por ambiente
+
+`ARTECO-OIDC-Trust-QA.json` y `ARTECO-OIDC-Trust-PROD.json` separan la identidad
+de GitHub por Environment. Cada política conserva el proveedor OIDC y los
+identificadores del repositorio ya validados en DEV, pero acepta únicamente el
+subject de su propio ambiente. No deben adjuntarse al rol DEV ni al rol antiguo.
