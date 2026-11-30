@@ -32,7 +32,7 @@ def check_frontend(url: str, *, timeout: float = 10.0) -> CheckResult:
         status, content_type, body = fetch(url, timeout=timeout)
     except (URLError, TimeoutError) as error:
         return CheckResult("frontend", False, f"connection failed: {error}")
-    markers = ("ARTECO", "Control de Acceso Vehicular")
+    markers = ("ARTECO", "Registrar vehículo autorizado")
     ok = status == 200 and "text/html" in content_type and all(marker in body for marker in markers)
     return CheckResult("frontend", ok, f"HTTP {status}; content-type={content_type or 'unknown'}")
 

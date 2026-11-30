@@ -20,7 +20,9 @@ class StubHandler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.end_headers()
-            self.wfile.write(b"<h1>ARTECO - Control de Acceso Vehicular</h1>")
+            self.wfile.write(
+                "<h1>ARTECO</h1><h2>Registrar vehículo autorizado</h2>".encode("utf-8")
+            )
             return
         if self.path.startswith("/api"):
             self.send_response(200)
