@@ -1,5 +1,10 @@
-project_name = "aws-lambda-integration"
-environment  = "qa"
-aws_region   = "us-east-2"
-aws_profile  = "betto-admin"
-vpc_cidr     = "10.20.0.0/16"
+project_name             = "arteco"
+environment              = "qa"
+aws_region               = "us-east-2"
+vpc_cidr                 = "10.20.0.0/16"
+enable_database          = false
+enable_database_schedule = false
+enable_sqs_vpc_endpoint  = false
+enable_lambda_vpc        = false
+enable_nat_gateway       = false
+enable_cost_budget       = false

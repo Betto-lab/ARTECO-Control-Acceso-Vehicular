@@ -15,7 +15,7 @@ resource "aws_security_group" "database" {
     from_port       = 5432
     to_port         = 5432
     protocol        = "tcp"
-    security_groups = [aws_security_group.lambda_sg.id]
+    security_groups = [aws_security_group.lambda_sg[0].id]
   }
 }
 
@@ -27,13 +27,14 @@ resource "aws_rds_cluster" "arteco" {
   database_name                   = var.database_name
   master_username                 = "arteco_admin"
   manage_master_user_password     = true
+  enable_http_endpoint            = true
   storage_encrypted               = true
   backup_retention_period         = 7
   preferred_backup_window         = "03:00-04:00"
   db_subnet_group_name            = aws_db_subnet_group.arteco[0].name
   vpc_security_group_ids          = [aws_security_group.database[0].id]
   enabled_cloudwatch_logs_exports = ["postgresql"]
-  deletion_protection             = true
+  deletion_protection             = var.environment != "dev"
   skip_final_snapshot             = false
   final_snapshot_identifier       = "${var.project_name}-${var.environment}-final"
 

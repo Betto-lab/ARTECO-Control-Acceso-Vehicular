@@ -8,10 +8,11 @@ on:
         required: true
         type: choice
         options:
+          - import-budget
           - apply
           - destroy
       confirmation:
-        description: Escriba APPLY o DESTROY según la operación elegida
+        description: Escriba IMPORT, APPLY o DESTROY según la operación elegida
         required: true
         type: string
 
@@ -41,6 +42,9 @@ jobs:
           set -euo pipefail
 
           case "$OPERATION" in
+            import-budget)
+              expected="IMPORT"
+              ;;
             apply)
               expected="APPLY"
               ;;
@@ -77,9 +81,27 @@ jobs:
           terraform_version: "1.16.4"
 
       - name: Inicializar backend remoto
-        run: terraform -chdir=terraform init -input=false -reconfigure
+        run: terraform -chdir=terraform init -input=false -reconfigure -backend-config=../environments/dev.backend.hcl
+
+      - name: Importar presupuesto DEV existente
+        if: inputs.operation == 'import-budget'
+        run: |
+          terraform -chdir=terraform import \
+            -input=false \
+            -var-file=../environments/dev.tfvars \
+            'aws_budgets_budget.dev_monthly[0]' \
+            '755909808380:ARTECO-Dev-Mensual-5USD'
+
+      - name: Verificar plan después de importar presupuesto
+        if: inputs.operation == 'import-budget'
+        run: |
+          terraform -chdir=terraform plan \
+            -input=false \
+            -no-color \
+            -var-file=../environments/dev.tfvars
 
       - name: Crear plan exacto
+        if: inputs.operation != 'import-budget'
         shell: bash
         env:
           OPERATION: ${{ inputs.operation }}
@@ -101,4 +123,27 @@ jobs:
           terraform -chdir=terraform show -no-color tfplan
 
       - name: Ejecutar plan aprobado
+        if: inputs.operation != 'import-budget'
         run: terraform -chdir=terraform apply -input=false -auto-approve tfplan
+
+      - name: Instalar Ansible para publicar el frontend
+        if: inputs.operation == 'apply'
+        run: |
+          python -m pip install --disable-pip-version-check ansible-core boto3 botocore
+          ansible-galaxy collection install -r ansible/requirements.yml
+
+      - name: Publicar frontend con Ansible
+        if: inputs.operation == 'apply'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          frontend_bucket="$(terraform -chdir=terraform output -raw frontend_bucket_name)"
+          api_url="$(terraform -chdir=terraform output -raw api_url)"
+          distribution_id="$(terraform -chdir=terraform output -raw frontend_distribution_id)"
+
+          ansible-playbook ansible/deploy_frontend.yml \
+            -e "frontend_bucket=$frontend_bucket" \
+            -e "api_url=$api_url" \
+            -e "cloudfront_distribution_id=$distribution_id" \
+            -e "environment=dev"
