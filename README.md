@@ -65,6 +65,8 @@ Consulta [docs/ARTECO.md](docs/ARTECO.md) para el alcance real y los pendientes.
 
 La estrategia de DEV, QA y PROD, junto con los supuestos de capacidad y SLA, está documentada en [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md).
 
+El cierre seguro y la evidencia previa a cualquier eliminación están descritos en [docs/DESTROY.md](docs/DESTROY.md).
+
 ## Estructura completa
 
 ```text

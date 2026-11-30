@@ -1,0 +1,57 @@
+name: ARTECO - Plan de destrucción
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Ambiente que se desea revisar
+        required: true
+        type: choice
+        options:
+          - dev
+          - qa
+          - prod
+      confirmation:
+        description: Escriba PLAN-DESTROY para generar el plan
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  destroy-plan:
+    name: Revisar destrucción ${{ inputs.environment }}
+    if: ${{ inputs.confirmation == 'PLAN-DESTROY' }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+
+      - name: Autenticación OIDC con AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: arteco-${{ inputs.environment }}-destroy-plan
+
+      - name: Verificar identidad AWS
+        run: aws sts get-caller-identity
+
+      - name: Instalar Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.16.4"
+
+      - name: Inicializar backend aislado
+        run: |
+          terraform -chdir=terraform init -input=false -reconfigure \
+            -backend-config="key=arteco/${{ inputs.environment }}/terraform.tfstate"
+
+      - name: Generar plan de destrucción sin ejecutar
+        run: |
+          terraform -chdir=terraform plan -destroy -input=false -no-color \
+            -var-file="../environments/${{ inputs.environment }}.tfvars"
