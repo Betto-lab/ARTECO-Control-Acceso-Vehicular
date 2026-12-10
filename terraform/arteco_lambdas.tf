@@ -1,3 +1,4 @@
+
 locals {
   arteco_lambdas = {
     vehicle_access      = "vehicle_access"
@@ -16,8 +17,9 @@ data "archive_file" "arteco" {
 }
 
 resource "aws_iam_role" "arteco_lambda" {
-  name               = "${var.project_name}-${var.environment}-arteco-lambda-role"
-  assume_role_policy = data.aws_iam_policy_document.lambda_assume_role.json
+  permissions_boundary = var.environment == "dev" ? "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/ARTECO-RuntimeBoundary-Dev-Arteco" : null
+  name                 = "${var.project_name}-${var.environment}-arteco-lambda-role"
+  assume_role_policy   = data.aws_iam_policy_document.lambda_assume_role.json
 }
 
 resource "aws_iam_role_policy_attachment" "arteco_basic" {
@@ -33,16 +35,31 @@ resource "aws_iam_role_policy_attachment" "arteco_vpc" {
 
 resource "aws_iam_policy" "arteco_runtime" {
   name = "${var.project_name}-${var.environment}-arteco-runtime"
+
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = concat(
       jsondecode(data.aws_iam_policy_document.arteco_ai.json).Statement,
-      [{ Effect = "Allow", Action = ["sqs:SendMessage"], Resource = aws_sqs_queue.main.arn }],
-      [{ Effect = "Allow", Action = ["sns:Publish"], Resource = aws_sns_topic.alerts.arn }],
+      [{
+        Effect   = "Allow"
+        Action   = ["sqs:SendMessage"]
+        Resource = aws_sqs_queue.main.arn
+      }],
+      [{
+        Effect   = "Allow"
+        Action   = ["sns:Publish"]
+        Resource = aws_sns_topic.alerts.arn
+      }],
       var.enable_database ? [
         {
-          Effect   = "Allow"
-          Action   = ["rds-data:ExecuteStatement", "rds-data:BatchExecuteStatement"]
+          Effect = "Allow"
+          Action = [
+            "rds-data:ExecuteStatement",
+            "rds-data:BatchExecuteStatement",
+            "rds-data:BeginTransaction",
+            "rds-data:CommitTransaction",
+            "rds-data:RollbackTransaction"
+          ]
           Resource = aws_rds_cluster.arteco[0].arn
         },
         {
@@ -65,11 +82,19 @@ resource "aws_lambda_function" "arteco" {
   function_name    = "${var.project_name}-${var.environment}-${replace(each.key, "_", "-")}"
   filename         = data.archive_file.arteco[each.key].output_path
   source_code_hash = data.archive_file.arteco[each.key].output_base64sha256
-  role             = aws_iam_role.arteco_lambda.arn
-  handler          = "index.lambda_handler"
-  runtime          = "python3.12"
-  timeout          = 30
-  memory_size      = 256
+
+  role    = aws_iam_role.arteco_lambda.arn
+  handler = "index.lambda_handler"
+  runtime = "python3.12"
+
+  timeout                        = 30
+  memory_size                    = 256
+  reserved_concurrent_executions = -1
+  kms_key_arn                    = aws_kms_key.lambda.arn
+
+  tracing_config {
+    mode = "Active"
+  }
 
   environment {
     variables = {
@@ -86,12 +111,23 @@ resource "aws_lambda_function" "arteco" {
     for_each = var.enable_lambda_vpc ? [1] : []
 
     content {
-      subnet_ids         = [aws_subnet.private_a.id, aws_subnet.private_b.id]
-      security_group_ids = [aws_security_group.lambda_sg[0].id]
+      subnet_ids = [
+        aws_subnet.private_a.id,
+        aws_subnet.private_b.id
+      ]
+
+      security_group_ids = [
+        aws_security_group.lambda_sg[0].id
+      ]
     }
   }
 
-  depends_on = [aws_iam_role_policy_attachment.arteco_basic, aws_iam_role_policy_attachment.arteco_vpc, aws_iam_role_policy_attachment.arteco_runtime]
+  depends_on = [
+    aws_iam_role_policy_attachment.arteco_basic,
+    aws_iam_role_policy_attachment.arteco_vpc,
+    aws_iam_role_policy_attachment.arteco_runtime,
+    aws_iam_role_policy_attachment.arteco_xray
+  ]
 }
 
 resource "aws_apigatewayv2_integration" "vehicle_access" {
@@ -114,18 +150,21 @@ resource "aws_apigatewayv2_authorizer" "cognito" {
 }
 
 resource "aws_apigatewayv2_route" "vehicle_access" {
-  api_id             = aws_apigatewayv2_api.http_api.id
-  route_key          = "POST /vehicle-access"
-  target             = "integrations/${aws_apigatewayv2_integration.vehicle_access.id}"
-  authorization_type = "JWT"
-  authorizer_id      = aws_apigatewayv2_authorizer.cognito.id
+  api_id               = aws_apigatewayv2_api.http_api.id
+  route_key            = "POST /vehicle-access"
+  target               = "integrations/${aws_apigatewayv2_integration.vehicle_access.id}"
+  authorization_type   = "JWT"
+  authorizer_id        = aws_apigatewayv2_authorizer.cognito.id
+  authorization_scopes = ["openid"]
 }
 
-resource "aws_apigatewayv2_route" "vehicle_access_demo" {
-  count     = var.environment == "dev" ? 1 : 0
-  api_id    = aws_apigatewayv2_api.http_api.id
-  route_key = "ANY /demo/vehicle-access"
-  target    = "integrations/${aws_apigatewayv2_integration.vehicle_access.id}"
+resource "aws_apigatewayv2_route" "vehicle_access_history" {
+  api_id               = aws_apigatewayv2_api.http_api.id
+  route_key            = "GET /vehicle-access"
+  target               = "integrations/${aws_apigatewayv2_integration.vehicle_access.id}"
+  authorization_type   = "JWT"
+  authorizer_id        = aws_apigatewayv2_authorizer.cognito.id
+  authorization_scopes = ["openid"]
 }
 
 resource "aws_lambda_permission" "vehicle_access_api" {
@@ -133,5 +172,5 @@ resource "aws_lambda_permission" "vehicle_access_api" {
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.arteco["vehicle_access"].function_name
   principal     = "apigateway.amazonaws.com"
-  source_arn    = "${aws_apigatewayv2_api.http_api.execution_arn}/*/*"
+  source_arn    = "${aws_apigatewayv2_api.http_api.execution_arn}/*/*/vehicle-access"
 }

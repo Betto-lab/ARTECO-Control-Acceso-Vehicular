@@ -12,13 +12,15 @@ data "aws_iam_policy_document" "lambda_assume_role" {
 }
 
 resource "aws_iam_role" "upload_lambda_role" {
-  name               = "${var.project_name}-${var.environment}-upload-lambda-role"
-  assume_role_policy = data.aws_iam_policy_document.lambda_assume_role.json
+  permissions_boundary = var.environment == "dev" ? "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/ARTECO-RuntimeBoundary-Dev-Upload" : null
+  name                 = "${var.project_name}-${var.environment}-upload-lambda-role"
+  assume_role_policy   = data.aws_iam_policy_document.lambda_assume_role.json
 }
 
 resource "aws_iam_role" "processor_lambda_role" {
-  name               = "${var.project_name}-${var.environment}-processor-lambda-role"
-  assume_role_policy = data.aws_iam_policy_document.lambda_assume_role.json
+  permissions_boundary = var.environment == "dev" ? "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/ARTECO-RuntimeBoundary-Dev-Processor" : null
+  name                 = "${var.project_name}-${var.environment}-processor-lambda-role"
+  assume_role_policy   = data.aws_iam_policy_document.lambda_assume_role.json
 }
 
 resource "aws_iam_role_policy_attachment" "upload_basic_execution" {
@@ -103,4 +105,58 @@ resource "aws_iam_role_policy_attachment" "upload_custom" {
 resource "aws_iam_role_policy_attachment" "processor_custom" {
   role       = aws_iam_role.processor_lambda_role.name
   policy_arn = aws_iam_policy.processor_lambda_policy.arn
+}
+
+resource "aws_iam_role_policy_attachment" "upload_xray" {
+  role       = aws_iam_role.upload_lambda_role.name
+  policy_arn = "arn:aws:iam::aws:policy/AWSXRayDaemonWriteAccess"
+}
+
+resource "aws_iam_role_policy_attachment" "processor_xray" {
+  role       = aws_iam_role.processor_lambda_role.name
+  policy_arn = "arn:aws:iam::aws:policy/AWSXRayDaemonWriteAccess"
+}
+
+resource "aws_iam_role_policy_attachment" "arteco_xray" {
+  role       = aws_iam_role.arteco_lambda.name
+  policy_arn = "arn:aws:iam::aws:policy/AWSXRayDaemonWriteAccess"
+}
+
+resource "aws_iam_role_policy" "files_kms" {
+  for_each = {
+    upload    = aws_iam_role.upload_lambda_role.name
+    processor = aws_iam_role.processor_lambda_role.name
+    arteco    = aws_iam_role.arteco_lambda.name
+  }
+
+  name = "${var.project_name}-${var.environment}-${each.key}-files-kms"
+  role = each.value
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = each.key == "arteco" ? [
+          "kms:Decrypt"
+          ] : [
+          "kms:Decrypt",
+          "kms:GenerateDataKey"
+        ]
+        Resource = aws_kms_key.lambda.arn
+
+        Condition = {
+          StringEquals = {
+            "kms:ViaService" = "s3.${var.aws_region}.amazonaws.com"
+          }
+          StringLike = {
+            "kms:EncryptionContext:aws:s3:arn" = [
+              aws_s3_bucket.files.arn,
+              "${aws_s3_bucket.files.arn}/*"
+            ]
+          }
+        }
+      }
+    ]
+  })
 }

@@ -1,3 +1,4 @@
+
 name: ARTECO - Smoke test DEV
 
 on:
@@ -9,15 +10,15 @@ permissions:
 
 jobs:
   smoke-test:
-    name: Verificar frontend y API desplegados
+    name: Verificar frontend y API protegida
     runs-on: ubuntu-latest
     environment: dev
 
     steps:
-      - name: Obtener código
+      - name: Obtener codigo
         uses: actions/checkout@v4
 
-      - name: Autenticación OIDC con AWS
+      - name: Autenticacion OIDC con AWS
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
@@ -34,10 +35,10 @@ jobs:
         run: |
           terraform -chdir=terraform init -input=false -reconfigure -backend-config=../environments/dev.backend.hcl
           echo "FRONTEND_URL=$(terraform -chdir=terraform output -raw frontend_url)" >> "$GITHUB_ENV"
-          echo "DEMO_API_URL=$(terraform -chdir=terraform output -raw vehicle_access_demo_endpoint)" >> "$GITHUB_ENV"
+          echo "API_URL=$(terraform -chdir=terraform output -raw vehicle_access_endpoint)" >> "$GITHUB_ENV"
 
       - name: Ejecutar smoke tests de solo lectura
         run: |
           python scripts/smoke_test_deployment.py \
             --frontend-url "$FRONTEND_URL" \
-            --api-url "$DEMO_API_URL"
+            --api-url "$API_URL"
