@@ -13,3 +13,279 @@
   margin: 0;
   min-width: 0;
 }
+
+.scanner-panel {
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 16px 0;
+  background: #f8fafc;
+  display: grid;
+  gap: 12px;
+}
+
+.scanner-panel h3 {
+  margin: 0;
+  color: #172033;
+}
+
+.scanner-panel p {
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+.consent-label {
+  display: flex;
+  align-items: center;
+  font-size: .85rem;
+  gap: 8px;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.camera-container {
+  display: grid;
+  gap: 12px;
+}
+
+.camera-container video,
+.camera-container canvas {
+  width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+  background: #111827;
+  border-radius: 12px;
+}
+
+.camera-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.camera-actions button {
+  flex: 1;
+}
+
+.camera-actions button:last-child {
+  background: #64748b;
+}
+
+
+/* Navegacion y diseno administrativo ARTECO */
+
+body {
+  background: #eef2f7;
+}
+
+main {
+  width: min(calc(100% - 32px), 1440px);
+  max-width: 1440px;
+  margin: 24px auto;
+  box-sizing: border-box;
+}
+
+#protected-controls,
+#admin-controls {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.arteco-layout {
+  display: grid;
+  grid-template-columns: 245px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.arteco-sidebar {
+  background: #142438;
+  color: #fff;
+  border-radius: 14px;
+  padding: 20px 14px;
+  position: sticky;
+  top: 20px;
+}
+
+.sidebar-brand {
+  padding: 8px 12px 24px;
+  display: grid;
+  gap: 5px;
+}
+
+.sidebar-brand strong {
+  font-size: 26px;
+  letter-spacing: 1px;
+}
+
+.sidebar-brand small,
+.menu-label {
+  color: #a8b8cc;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+.arteco-sidebar nav {
+  display: grid;
+  gap: 7px;
+}
+
+.menu-label {
+  padding: 12px;
+}
+
+.arteco-sidebar button {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: #dbe5f0;
+  border: none;
+  padding: 13px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.arteco-sidebar button:hover {
+  background: #263d57;
+}
+
+.arteco-sidebar button.menu-active {
+  background: #2563eb;
+  color: white;
+  font-weight: 600;
+}
+
+.sidebar-logout {
+  margin-top: 24px;
+  padding-top: 12px;
+  border-top: 1px solid #3b5068;
+}
+
+.sidebar-logout button {
+  color: #fca5a5;
+}
+
+.arteco-content {
+  min-width: 0;
+}
+
+.module-page {
+  padding: 24px;
+  background: white;
+  border: 1px solid #dce4ee;
+  border-radius: 14px;
+  box-shadow: 0 4px 16px #14243808;
+}
+
+.module-page h2 {
+  color: #142438;
+  margin-top: 0;
+}
+
+.welcome-panel {
+  background: linear-gradient(120deg, #142438, #24558a);
+  color: white;
+  padding: 30px;
+  border-radius: 12px;
+  margin-bottom: 28px;
+}
+
+.welcome-panel h2 {
+  color: white;
+  margin-top: 12px;
+}
+
+.welcome-label {
+  color: #bfdbfe;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.dashboard-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  background: #f8fafc;
+  border: 1px solid #dce4ee;
+  border-radius: 12px;
+  padding: 24px;
+  color: #142438;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dashboard-card:hover {
+  background: #eff6ff;
+  border-color: #2563eb;
+}
+
+.dashboard-card strong {
+  font-size: 17px;
+}
+
+.dashboard-card span {
+  color: #64748b;
+  font-size: 14px;
+}
+
+#face-details {
+  background: #f8fafc;
+  border: 1px solid #dce4ee;
+  border-radius: 10px;
+  padding: 16px;
+  margin: 12px 0;
+}
+
+#face-details summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#admin-controls.menu-inactive,
+#admin-controls[hidden],
+#protected-controls[hidden],
+.arteco-layout [hidden],
+#result:empty {
+  display: none !important;
+}
+
+@media (max-width: 800px) {
+  .arteco-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .arteco-sidebar {
+    position: static;
+  }
+
+  .arteco-sidebar nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .menu-label,
+  .sidebar-logout {
+    grid-column: 1 / -1;
+  }
+
+  .module-page {
+    padding: 16px;
+  }
+
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

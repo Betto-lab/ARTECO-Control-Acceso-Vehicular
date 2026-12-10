@@ -83,7 +83,7 @@ resource "aws_lambda_function" "arteco" {
   filename         = data.archive_file.arteco[each.key].output_path
   source_code_hash = data.archive_file.arteco[each.key].output_base64sha256
 
-  role    = aws_iam_role.arteco_lambda.arn
+  role    = local.face_reference_enabled && each.key == "face_verification" ? aws_iam_role.face_reference[0].arn : aws_iam_role.arteco_lambda.arn
   handler = "index.lambda_handler"
   runtime = "python3.12"
 
@@ -126,7 +126,8 @@ resource "aws_lambda_function" "arteco" {
     aws_iam_role_policy_attachment.arteco_basic,
     aws_iam_role_policy_attachment.arteco_vpc,
     aws_iam_role_policy_attachment.arteco_runtime,
-    aws_iam_role_policy_attachment.arteco_xray
+    aws_iam_role_policy_attachment.arteco_xray,
+    aws_iam_role_policy_attachment.face_reference
   ]
 }
 

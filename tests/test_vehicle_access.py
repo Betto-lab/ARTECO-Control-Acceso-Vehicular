@@ -70,12 +70,38 @@ class FakeRdsData:
     def execute_statement(self, **request):
         self.statements.append(request)
 
+        if "FROM vehicle_drivers vd" in request["sql"]:
+            params = {
+                p["name"]: p["value"]
+                for p in request["parameters"]
+            }
+
+            if (
+                params.get("driver") != {"longValue": 42}
+                or params.get("vehicle") != {"longValue": 7}
+            ):
+                return {"columnMetadata": [], "records": []}
+
+            return {
+                "columnMetadata": [
+                    {"name": "id"},
+                    {"name": "driver_active"},
+                    {"name": "link_active"}
+                ],
+                "records": [[
+                    {"longValue": 42},
+                    {"booleanValue": True},
+                    {"booleanValue": True}
+                ]]
+            }
+
         if request["sql"].startswith("SELECT version FROM schema_migrations"):
             return {
                 "columnMetadata": [{"name": "version"}],
                 "records": [
                     [{"stringValue": "001_schema.sql"}],
-                    [{"stringValue": "002_audit_idempotency.sql"}]
+                    [{"stringValue": "002_audit_idempotency.sql"}],
+                    [{"stringValue": "003_drivers.sql"}]
                 ]
             }
         if request["sql"].startswith("UPDATE vehicles"):
@@ -201,7 +227,7 @@ class VehicleAccessTests(unittest.TestCase):
 
     def test_persists_and_allows_registered_vehicle(self):
         result = VEHICLE_ACCESS.record_access(
-            {"plate": "ABC-123", "event_type": "entry", "gate_id": "gate-01"},
+            {"plate": "ABC-123", "event_type": "entry", "gate_id": "gate-01", "driver_id": 42, "identity_checked": True},
             FakeRdsData(authorized=True),
         )
         self.assertEqual(result["decision"], "ALLOW")
@@ -418,7 +444,7 @@ class VehicleAccessTests(unittest.TestCase):
         db = FakeRdsData(authorized=True, last_event="ENTRY")
         result = VEHICLE_ACCESS.record_access({
             "plate": "ABC123",
-            "event_type": "EXIT",
+            "event_type": "EXIT", "driver_id": 42, "identity_checked": True,
             "gate_id": "gate-01"
         }, db)
 
@@ -498,7 +524,7 @@ class VehicleAccessTests(unittest.TestCase):
             {
                 "plate": "ABC123",
                 "event_type": "ENTRY",
-                "gate_id": "gate-01"
+                "gate_id": "gate-01", "driver_id": 42, "identity_checked": True
             },
             db,
             actor_sub="operator-123"

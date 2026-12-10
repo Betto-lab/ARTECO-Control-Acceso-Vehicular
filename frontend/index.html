@@ -16,15 +16,127 @@
       <h2>Acceso al sistema</h2>
       <p id="session-status" aria-live="polite">Comprobando sesión...</p>
       <button id="login" type="button" disabled>Iniciar sesión</button>
-      <button id="logout" type="button" hidden>Cerrar sesión</button>
+
     </section>
 
     <fieldset id="protected-controls" disabled hidden>
+<div class="arteco-layout">
+
+  <aside class="arteco-sidebar">
+    <div class="sidebar-brand">
+      <strong>ARTECO</strong>
+      <small>CONTROL VEHICULAR</small>
+    </div>
+
+    <nav aria-label="Menu principal">
+      <span class="menu-label">MENU PRINCIPAL</span>
+
+      <button type="button" data-menu-target="home">
+        Inicio
+      </button>
+
+      <button type="button" data-menu-target="access">
+        Control de accesos
+      </button>
+
+      <button type="button" data-menu-target="vehicles"
+              data-menu-admin hidden>
+        Gestion de veh&iacute;culos
+      </button>
+
+      <button type="button" data-menu-target="drivers"
+              data-menu-admin hidden>
+        Gestion de conductores
+      </button>
+
+      <button type="button" data-menu-target="face">
+        Verificaci&oacute;n facial
+      </button>
+
+      <button type="button" data-menu-target="history">
+        Historial de accesos
+      </button>
+
+      <div class="sidebar-logout">
+        <button id="logout" type="button" hidden>Cerrar sesión</button>
+      </div>
+    </nav>
+  </aside>
+
+  <div class="arteco-content">
+
+    <section data-menu-page="home" class="module-page">
+
+      <div class="welcome-panel">
+        <span class="welcome-label">PANEL PRINCIPAL</span>
+        <h2>Bienvenido a ARTECO</h2>
+        <p>Sistema de control de accesos vehiculares.</p>
+      </div>
+
+      <h2>Acciones r&aacute;pidas</h2>
+
+      <div class="dashboard-grid">
+
+        <button type="button" class="dashboard-card"
+                data-menu-target="access">
+          <strong>Control de accesos</strong>
+          <span>Registrar ingresos y salidas.</span>
+        </button>
+
+        <button type="button" class="dashboard-card"
+                data-menu-target="vehicles"
+                data-menu-admin hidden>
+          <strong>Veh&iacute;culos</strong>
+          <span>Registrar y gestionar veh&iacute;culos.</span>
+        </button>
+
+        <button type="button" class="dashboard-card"
+                data-menu-target="drivers"
+                data-menu-admin hidden>
+          <strong>Conductores</strong>
+          <span>Consultar documentos y autorizaciones.</span>
+        </button>
+
+        <button type="button" class="dashboard-card"
+                data-menu-target="face">
+          <strong>Verificaci&oacute;n facial</strong>
+          <span>Revisar la identidad del conductor.</span>
+        </button>
+
+        <button type="button" class="dashboard-card"
+                data-menu-target="history">
+          <strong>Historial</strong>
+          <span>Consultar los eventos registrados.</span>
+        </button>
+
+      </div>
+    </section>
+
+
       <fieldset id="admin-controls" hidden disabled>
+    <section data-menu-page="vehicles"
+             class="module-page" hidden>
+
       <h2>Registrar vehículo autorizado</h2>
       <form id="vehicle-form">
-        <label>Placa<input id="vehicle-plate" maxlength="9" required></label>
+        <label>Placa<input id="vehicle-plate" maxlength="8" required></label>
         <label>Propietario<input id="owner-name" maxlength="120" required></label>
+
+        <label>WhatsApp del propietario (+51)
+          <input id="owner-phone"
+                 type="tel"
+                 inputmode="numeric"
+                 autocomplete="tel-national"
+                 maxlength="9"
+                 pattern="9[0-9]{8}"
+                 placeholder="999999999">
+        </label>
+
+        <label class="consent-label">
+          <input id="whatsapp-consent" type="checkbox">
+          El propietario autoriza recibir alertas de seguridad por WhatsApp.
+        </label>
+
         <button>Registrar</button>
       </form>
 
@@ -32,7 +144,7 @@
 
       <form id="vehicle-status-form">
         <label>Placa del vehículo
-          <input id="status-plate" maxlength="9" required>
+          <input id="status-plate" maxlength="8" required>
         </label>
 
         <label>Operación
@@ -48,23 +160,230 @@
 
         <button type="submit">Confirmar modificación</button>
       </form>
-      </fieldset>
 
-      <h2>Registrar acceso</h2>
-      <form id="access-form">
-        <label>Placa<input id="plate" maxlength="9" required></label>
+
+    </section>
+
+    <section data-menu-page="drivers"
+             class="module-page" hidden>
+
+    <section class="scanner-panel">
+        <h2>Registro de conductores</h2>
+
+        <form id="driver-form">
+
+          <label>Placa del vehiculo
+            <input id="driver-plate" maxlength="8" required>
+          </label>
+
+          <label>Tipo de documento
+            <select id="driver-document-type">
+              <option value="DNI">DNI</option>
+              <option value="CE">Carne de extranjeria</option>
+            </select>
+          </label>
+
+          <label>Numero de documento
+            <input id="driver-document" maxlength="9"
+                   inputmode="numeric" autocomplete="off" required>
+          </label>
+
+          <label class="consent-label">
+            <input id="document-consent" type="checkbox">
+            Confirmo que la consulta de datos esta autorizada.
+          </label>
+
+          <button id="lookup-document" type="button">
+            Consultar documento
+          </button>
+
+          <label>Nombres
+            <input id="driver-names" maxlength="120" required>
+          </label>
+
+          <label>Apellido paterno
+            <input id="driver-paternal" maxlength="120">
+          </label>
+
+          <label>Apellido materno
+            <input id="driver-maternal" maxlength="120">
+          </label>
+
+          <label>Relacion con el vehiculo
+            <select id="driver-relationship">
+              <option value="OWNER">Propietario</option>
+              <option value="AUTHORIZED_DRIVER">
+                Conductor autorizado
+              </option>
+            </select>
+          </label>
+
+          <label class="consent-label">
+            <input id="driver-identity" type="checkbox">
+            He revisado el documento original del conductor.
+          </label>
+
+          <button type="submit">Registrar conductor</button>
+
+          <button id="authorize-driver" type="button">
+            Autorizar conductor
+          </button>
+
+          <button id="revoke-driver" type="button">
+            Revocar autorizacion
+          </button>
+
+          <button id="revoke-face" type="button">
+            Eliminar referencia facial
+          </button>
+
+          <p id="driver-status" aria-live="polite"></p>
+
+        </form>
+      </section>
+
+    </section>
+    </fieldset>
+
+    <section data-menu-page="access"
+             class="module-page" hidden>
+
+      <h2>Control de accesos vehiculares</h2>
+
+
+      <section id="plate-scanner" class="scanner-panel">
+        <h3>Escaner de placa vehicular</h3>
+
+        <div class="camera-container">
+          <video id="plate-video"
+                 autoplay playsinline muted hidden></video>
+
+          <canvas id="plate-canvas" hidden></canvas>
+
+          <div class="camera-actions">
+            <button id="plate-open" type="button">
+              Activar camara
+            </button>
+            <button id="plate-capture" type="button" disabled>
+              Capturar
+            </button>
+            <button id="plate-stop" type="button" disabled>
+              Cancelar
+            </button>
+          </div>
+        </div>
+
+        <button id="scan-plate" type="button">
+          Reconocer placa
+        </button>
+        <p id="scan-status" aria-live="polite"></p>
+      </section>
+
+
+
+
+<form id="access-form">
+        <label>Placa<input id="plate" maxlength="8" required></label>
+
+        <button id="lookup-vehicle" type="button">
+          Consultar vehiculo
+        </button>
+
+        <p id="vehicle-lookup-status" aria-live="polite"></p>
+
+        <label>Conductor
+          <select id="access-driver">
+            <option value="">Consulte primero la placa</option>
+          </select>
+        </label>
+
+        <label class="consent-label">
+          <input id="access-identity" type="checkbox">
+          He comprobado la identidad del conductor.
+        </label>
+
+
+    <details id="face-details">
+      <summary>Verificaci&oacute;n facial opcional</summary>
+    <section id="face-scanner" class="scanner-panel">
+        <h3>Verificacion facial</h3>
+
+        <p>Capture el rostro del conductor con su consentimiento.</p>
+
+
+        <div class="camera-container">
+          <video id="face-video"
+                 autoplay playsinline muted hidden></video>
+
+          <canvas id="face-canvas" hidden></canvas>
+
+          <div class="camera-actions">
+            <button id="face-open" type="button">
+              Activar camara
+            </button>
+            <button id="face-capture" type="button" disabled>
+              Capturar
+            </button>
+            <button id="face-stop" type="button" disabled>
+              Cancelar
+            </button>
+          </div>
+        </div>
+
+
+        <label class="consent-label">
+          <input id="face-consent" type="checkbox">
+          Confirmo que el conductor ha otorgado consentimiento para esta prueba.
+        </label>
+
+
+        <div id="face-enrollment" hidden>
+          <label class="consent-label">
+            <input id="enrollment-consent" type="checkbox">
+            El conductor autoriza guardar su referencia facial
+            durante 24 horas para esta demostracion.
+          </label>
+
+          <button id="register-face" type="button">
+            Guardar referencia facial
+          </button>
+        </div>
+
+        <button id="scan-face" type="button">
+          Verificar rostro
+        </button>
+
+        <p id="face-status" aria-live="polite"></p>
+      </section>
+      </details>
+
         <label>Evento
           <select id="event-type">
             <option value="ENTRY">Ingreso</option>
             <option value="EXIT">Salida</option>
           </select>
         </label>
+
+        <label id="exit-incident-panel" class="consent-label" hidden>
+          <input id="exit-incident" type="checkbox">
+          Confirmo un incidente de identidad durante la salida.
+          Registrar rechazo y notificar al propietario.
+        </label>
+
         <label>Puerta<input id="gate-id" value="gate-01" maxlength="64" required></label>
-        <button>Procesar acceso</button>
+        <button type="submit">Procesar acceso</button>
       </form>
 
+
+    </section>
+
+    <section data-menu-page="history"
+             class="module-page" hidden>
+
+      <h2>Consulta de historial</h2>
+
       <label>Filtrar historial por placa
-        <input id="history-plate" maxlength="9" placeholder="Todas las placas">
+        <input id="history-plate" maxlength="8" placeholder="Todas las placas">
       </label>
       <button id="refresh-events" type="button">Consultar últimos eventos</button>
 
@@ -86,6 +405,10 @@
           </table>
         </div>
       </section>
+
+    </section>
+    </div>
+    </div>
     </fieldset>
 
     <pre id="result" aria-live="polite"></pre>
