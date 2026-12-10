@@ -1,99 +1,124 @@
 # ARTECO - Control de Acceso Vehicular
 
-Repositorio académico para evolucionar una base serverless de AWS hacia el proyecto ARTECO. El objetivo es recibir y procesar eventos de ingreso y salida vehicular con infraestructura definida en Terraform.
+Sistema académico de control de acceso vehicular basado en una arquitectura
+serverless de AWS, infraestructura como código y automatización CI/CD.
 
-> **Estado: DEV funcional y persistente.** CloudFront, S3, API Gateway, Lambda y
-> Aurora forman una demostración integrada. QA y PROD cuentan con configuración,
-> state y controles de promoción separados; sus despliegues permanecen manuales
-> para evitar consumo accidental.
+## Estado actual
 
-## Alcance disponible
+- DEV: desplegado y funcional.
+- QA y PROD: configurados, pendientes de despliegue y validación.
+- Código integrado en main.
+- 133 pruebas automatizadas de regresión aprobadas.
+- GitHub Actions y autenticación AWS OIDC verificados.
+- Notificación real por WhatsApp comprobada.
 
-- Infraestructura base: API Gateway, Lambda, Aurora, S3, CloudFront, SQS/DLQ, VPC, IAM y CloudWatch.
-- Registro, autorización y persistencia de eventos en `lambda/vehicle_access/index.py`.
-- Publicación repetible del frontend mediante `ansible/deploy_frontend.yml`.
-- Documentación de arquitectura, límites y pendientes en `docs/ARTECO.md`.
-- Correcciones de Checkov para retención de logs y cifrado de SQS.
+## Aplicación desplegada
 
-## Flujo objetivo
+https://d3k7qkn26swrpb.cloudfront.net
 
-```text
-Usuario -> CloudFront -> S3 (frontend)
-                         |
-                         +-> API Gateway -> Lambda de acceso -> Aurora
-```
+## Funcionalidades
 
-El flujo existente de carga y procesamiento de archivos se conserva como base técnica reutilizable, pero todavía no está adaptado por completo al dominio vehicular.
+- Gestión de vehículos, propietarios y conductores.
+- Registro y autorización de conductores.
+- Reconocimiento automático de placas.
+- Consulta de DNI y CE mediante Factiliza.
+- Verificación facial asistida por Amazon Rekognition.
+- Control de ingresos y salidas.
+- Historial de accesos y auditoría.
+- Registro de teléfonos y consentimiento.
+- Alertas por WhatsApp ante incidentes confirmados de identidad.
+- Autenticación y autorización mediante Amazon Cognito.
 
-## Despliegue DEV validado
+## Arquitectura AWS
 
-- API base: `https://mws54355qd.execute-api.us-east-2.amazonaws.com`
-- `POST /upload`: probado con respuesta HTTP `200`; almacena el archivo en S3 y publica el trabajo en SQS.
-- `POST /vehicle-access`: protegido por Cognito; una solicitud sin token devuelve HTTP `401`.
-- `POST /demo/vehicle-access`: registra vehículos, autoriza accesos y persiste eventos en Aurora.
-- Apply manual #12 ejecutado correctamente mediante GitHub OIDC.
-- NAT Gateway y el endpoint de interfaz SQS permanecen desactivados en DEV para limitar costos.
+| Servicio | Responsabilidad |
+|---|---|
+| CloudFront | Distribución HTTPS del frontend |
+| Amazon S3 | Frontend y almacenamiento privado de evidencias |
+| API Gateway HTTP API | Exposición de rutas protegidas mediante JWT |
+| AWS Lambda | Procesamiento de la lógica del sistema |
+| Amazon Cognito | Autenticación de usuarios |
+| Aurora PostgreSQL | Persistencia de datos |
+| RDS Data API | Acceso a la base de datos desde Lambda |
+| Amazon Rekognition | Reconocimiento de placas y comparación facial |
+| Amazon EventBridge | Ejecución programada de alertas |
+| Amazon SQS y DLQ | Procesamiento asíncrono de archivos |
+| Amazon SNS | Alertas operativas |
+| AWS Secrets Manager | Protección de credenciales |
+| AWS IAM | Permisos y control de acceso |
+| AWS KMS | Cifrado de recursos |
+| Amazon CloudWatch | Logs y observabilidad |
+| Amazon VPC | Aislamiento de la base de datos |
 
-La lectura automática de placas y el reconocimiento facial permanecen como
-integraciones posteriores. Consulta [docs/EVIDENCE.md](docs/EVIDENCE.md) para
-los resultados y enlaces verificables.
+## Integraciones externas
+
+- Factiliza: consulta documental de DNI y CE.
+- Twilio Sandbox: notificaciones mediante WhatsApp.
+
+## Base de datos
+
+Aurora PostgreSQL contiene 11 tablas:
+
+1. vehicles
+2. drivers
+3. vehicle_drivers
+4. access_events
+5. access_requests
+6. vehicle_audit
+7. driver_audit
+8. driver_face_references
+9. vehicle_alert_contacts
+10. whatsapp_alerts
+11. schema_migrations
+
+## Infraestructura como código
+
+- Terraform: aprovisionamiento y configuración de AWS.
+- Ansible: publicación del frontend.
+- GitHub Actions: pruebas, validación y planes de infraestructura.
+- OIDC: autenticación del pipeline con AWS.
+
+Los despliegues se ejecutan de manera controlada.
+Una fusión con main no ejecuta automáticamente Terraform apply.
 
 ## Validación local
 
-Desde la raíz del repositorio:
-
 ```powershell
 python -m unittest discover -s tests -v
+node --check frontend/app.js
 terraform -chdir=terraform fmt -check
 terraform -chdir=terraform init -backend=false
 terraform -chdir=terraform validate
-docker run --rm -v "${PWD}:/repo" bridgecrew/checkov:latest -d /repo/terraform --check CKV_AWS_338,CKV_AWS_27
-```
-
-Los comandos anteriores validan código y configuración local. No modifican los recursos desplegados en AWS.
-
-Antes de promover cambios entre ambientes también debe ejecutarse:
-
-```powershell
 python scripts/validate_environment_promotion.py
 ```
 
-## Seguridad corregida
-
-| Regla | Corrección |
-|---|---|
-| `CKV_AWS_338` | Los grupos de CloudWatch conservan logs por 365 días. |
-| `CKV_AWS_27` | La cola principal y la DLQ usan cifrado administrado por SQS. |
-
-Consulta [docs/ARTECO.md](docs/ARTECO.md) para el alcance real y los pendientes.
-
-La estrategia de DEV, QA y PROD, junto con los supuestos de capacidad y SLA, está documentada en [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md).
-
-El cierre seguro y la evidencia previa a cualquier eliminación están descritos en [docs/DESTROY.md](docs/DESTROY.md).
-
-El flujo de aprobación de `development` hacia `main` está definido en [docs/PROMOTION.md](docs/PROMOTION.md).
-
-La validación de solo lectura del frontend y la API desplegados está documentada en [docs/SMOKE_TESTS.md](docs/SMOKE_TESTS.md).
-
-## Estructura completa
+## Estructura del repositorio
 
 ```text
-terraform/          Infraestructura AWS y controles de seguridad
-ansible/            Publicación y configuración del frontend
-lambda/             Validación, IA, registro y alertas
-database/           Esquema PostgreSQL versionado
-frontend/           Panel web estático de demostración
-tests/              Pruebas unitarias sin dependencias AWS
-environments/       Variables DEV, QA y PROD
-docs/               Arquitectura, Checkov y evidencias
-.github/workflows/  Pruebas, Terraform y Checkov en cada PR
+frontend/           Interfaz web HTML, CSS y JavaScript
+lambda/             Funciones del sistema
+database/           Migraciones PostgreSQL
+terraform/          Infraestructura AWS
+ansible/            Automatización del frontend
+environments/       Configuración DEV, QA y PROD
+tests/              Pruebas automatizadas
+docs/               Documentación técnica
+.github/workflows/  Pipelines CI/CD
 ```
 
-## Servicios avanzados
+## Documentación
 
-Aurora Serverless v2 está activo en DEV para la demostración persistente.
-Cognito protege la ruta vehicular, Rekognition analiza evidencias privadas en
-S3, SNS publica alertas y SQS desacopla el registro. Los supuestos de SLA,
-capacidad y costo están en [docs/CAPACITY_AND_COST.md](docs/CAPACITY_AND_COST.md).
+- [Arquitectura y alcance actual](docs/ARTECO.md)
+- [Ambientes](docs/ENVIRONMENTS.md)
+- [Promoción de cambios](docs/PROMOTION.md)
+- [Pruebas de funcionamiento](docs/SMOKE_TESTS.md)
+- [Cierre de infraestructura](docs/DESTROY.md)
+- [Evidencias históricas](docs/EVIDENCE.md)
 
-Más información: [arquitectura](docs/ARCHITECTURE.md), [Checkov](docs/CHECKOV.md) y [evidencias](docs/EVIDENCE.md).
+## Limitaciones
+
+La verificación facial es asistida y no incluye prueba de vida.
+WhatsApp utiliza un entorno Sandbox.
+QA y PROD todavía no han sido validados mediante despliegues reales.
+El sistema corresponde a una implementación académica en DEV,
+no a una certificación de preparación para producción.
