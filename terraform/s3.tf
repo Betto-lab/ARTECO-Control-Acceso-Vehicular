@@ -1,6 +1,7 @@
+
 resource "aws_s3_bucket" "files" {
   bucket        = "${var.project_name}-${var.environment}-files-${data.aws_caller_identity.current.account_id}"
-  force_destroy = true
+  force_destroy = var.environment != "prod"
 
   tags = {
     Name = "${var.project_name}-${var.environment}-files"
@@ -21,8 +22,11 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "files" {
 
   rule {
     apply_server_side_encryption_by_default {
-      sse_algorithm = "AES256"
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = aws_kms_key.lambda.arn
     }
+
+    bucket_key_enabled = true
   }
 }
 
@@ -89,16 +93,52 @@ resource "aws_s3_bucket_lifecycle_configuration" "files" {
     noncurrent_version_expiration {
       noncurrent_days = 30
     }
+  }
 
+
+  dynamic "rule" {
+    for_each = local.face_reference_enabled ? [1] : []
+
+    content {
+      id     = "expire-demo-face-references"
+      status = "Enabled"
+
+      filter {
+        prefix = "evidence/face-references/drivers/"
+      }
+
+      expiration {
+        days = 1
+      }
+
+      noncurrent_version_expiration {
+        noncurrent_days = 1
+      }
+    }
+  }
+
+  dynamic "rule" {
+    for_each = local.face_reference_enabled ? [1] : []
+
+    content {
+      id     = "remove-face-delete-markers"
+      status = "Enabled"
+
+      filter {
+        prefix = "evidence/face-references/drivers/"
+      }
+
+      expiration {
+        expired_object_delete_marker = true
+      }
+    }
   }
 
   rule {
     id     = "abort-incomplete-uploads"
     status = "Enabled"
 
-    filter {
-      prefix = "uploads/"
-    }
+    filter {}
 
     abort_incomplete_multipart_upload {
       days_after_initiation = 7

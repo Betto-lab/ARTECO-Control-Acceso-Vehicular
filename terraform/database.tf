@@ -1,3 +1,4 @@
+
 resource "aws_db_subnet_group" "arteco" {
   count      = var.enable_database ? 1 : 0
   name       = "${var.project_name}-${var.environment}-db-subnets"
@@ -19,10 +20,40 @@ resource "aws_security_group" "database" {
   }
 }
 
+resource "aws_rds_cluster_parameter_group" "arteco" {
+  count       = var.enable_database ? 1 : 0
+  name        = "${var.project_name}-${var.environment}-postgres17"
+  family      = "aurora-postgresql17"
+  description = "PostgreSQL logging parameters for ARTECO"
+
+  parameter {
+    name         = "log_statement"
+    value        = "ddl"
+    apply_method = "immediate"
+  }
+
+  parameter {
+    name         = "log_min_duration_statement"
+    value        = "1000"
+    apply_method = "immediate"
+  }
+
+  parameter {
+    name         = "log_parameter_max_length"
+    value        = "0"
+    apply_method = "immediate"
+  }
+
+  tags = {
+    Name = "${var.project_name}-${var.environment}-postgres17"
+  }
+}
+
 resource "aws_rds_cluster" "arteco" {
   count                           = var.enable_database ? 1 : 0
   cluster_identifier              = "${var.project_name}-${var.environment}"
   engine                          = "aurora-postgresql"
+  engine_version                  = "17.9"
   engine_mode                     = "provisioned"
   database_name                   = var.database_name
   master_username                 = "arteco_admin"
@@ -32,6 +63,7 @@ resource "aws_rds_cluster" "arteco" {
   backup_retention_period         = 7
   preferred_backup_window         = "03:00-04:00"
   db_subnet_group_name            = aws_db_subnet_group.arteco[0].name
+  db_cluster_parameter_group_name = aws_rds_cluster_parameter_group.arteco[0].name
   vpc_security_group_ids          = [aws_security_group.database[0].id]
   enabled_cloudwatch_logs_exports = ["postgresql"]
   deletion_protection             = var.environment != "dev"

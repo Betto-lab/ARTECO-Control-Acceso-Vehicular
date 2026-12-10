@@ -1,27 +1,36 @@
+
 # Verificación postdespliegue
 
-El workflow **ARTECO - Smoke test DEV** valida el sistema ya desplegado sin crear,
-modificar ni eliminar recursos. Se ejecuta manualmente desde GitHub Actions y usa
-OIDC para leer del state remoto las URL vigentes.
+El workflow **ARTECO - Smoke test DEV** verifica el frontend y
+la protección de la API sin modificar los datos del sistema.
+
+Se ejecuta manualmente desde GitHub Actions y utiliza OIDC
+para consultar las salidas del state remoto.
 
 ## Alcance
 
-- Confirma que CloudFront entregue el HTML de ARTECO con estado HTTP 200.
-- Consulta el endpoint de demostración con una placa inexistente y confirma una
-  respuesta JSON válida con la colección `events`.
-- Falla explícitamente ante errores de red, contenido inesperado o respuestas que
-  no sean JSON.
-
-La consulta usa `GET` y una placa reservada (`SMOKE000`), por lo que no genera
-vehículos ni eventos de acceso. El workflow tampoco ejecuta `terraform plan`,
-`apply` o `destroy`.
+- Frontend CloudFront disponible: HTTP 200.
+- API vehicular sin autenticación: HTTP 401.
+- Antigua ruta pública de demostración: HTTP 404.
+- Validación del contenido HTML y de las respuestas JSON.
+- Detección de errores de conexión.
 
 ## Ejecución local
 
 ```bash
 python scripts/smoke_test_deployment.py \
   --frontend-url https://URL-CLOUDFRONT \
-  --api-url https://URL-API/demo/vehicle-access
+  --api-url https://URL-API/vehicle-access
 ```
 
-La evidencia válida es el run exitoso, junto con los dos resultados `[PASS]`.
+## Evidencias
+
+Los tres resultados deben mostrar PASS.
+
+Las pruebas unitarias locales utilizan un servidor simulado.
+
+La autenticación real mediante Cognito, el registro vehicular
+y la persistencia en Aurora requieren pruebas de integración
+posteriores al despliegue.
+
+Estas comprobaciones no ejecutan terraform apply ni destroy.

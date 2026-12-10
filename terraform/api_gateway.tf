@@ -1,11 +1,16 @@
+
 resource "aws_apigatewayv2_api" "http_api" {
   name          = "${var.project_name}-${var.environment}-api"
   protocol_type = "HTTP"
 
   cors_configuration {
-    allow_headers = ["content-type"]
+    allow_headers = ["content-type", "authorization"]
     allow_methods = ["GET", "POST", "OPTIONS"]
-    allow_origins = ["*"]
+
+    allow_origins = concat(
+      ["https://${aws_cloudfront_distribution.frontend.domain_name}"],
+      var.environment == "dev" ? ["http://localhost:8080"] : []
+    )
   }
 
   tags = {
@@ -24,8 +29,11 @@ resource "aws_apigatewayv2_integration" "upload_lambda" {
 resource "aws_apigatewayv2_route" "upload" {
   api_id = aws_apigatewayv2_api.http_api.id
 
-  route_key = "POST /upload"
-  target    = "integrations/${aws_apigatewayv2_integration.upload_lambda.id}"
+  route_key            = "POST /upload"
+  target               = "integrations/${aws_apigatewayv2_integration.upload_lambda.id}"
+  authorization_type   = "JWT"
+  authorizer_id        = aws_apigatewayv2_authorizer.cognito.id
+  authorization_scopes = ["openid"]
 }
 
 resource "aws_apigatewayv2_stage" "default" {
@@ -63,5 +71,5 @@ resource "aws_lambda_permission" "allow_api_gateway" {
   function_name = aws_lambda_function.upload.function_name
   principal     = "apigateway.amazonaws.com"
 
-  source_arn = "${aws_apigatewayv2_api.http_api.execution_arn}/*/*"
+  source_arn = "${aws_apigatewayv2_api.http_api.execution_arn}/*/POST/upload"
 }

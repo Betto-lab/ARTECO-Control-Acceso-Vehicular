@@ -1,3 +1,4 @@
+
 data "archive_file" "upload_lambda_zip" {
   type        = "zip"
   source_file = "${path.module}/../lambda/upload/index.py"
@@ -18,9 +19,10 @@ resource "aws_security_group" "lambda_sg" {
   vpc_id      = aws_vpc.main.id
 
   egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
+    description = "HTTPS access to AWS services"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
 
@@ -39,8 +41,14 @@ resource "aws_lambda_function" "upload" {
   handler = "index.lambda_handler"
   runtime = "python3.12"
 
-  timeout     = 30
-  memory_size = 256
+  timeout                        = 30
+  memory_size                    = 256
+  reserved_concurrent_executions = -1
+  kms_key_arn                    = aws_kms_key.lambda.arn
+
+  tracing_config {
+    mode = "Active"
+  }
 
   environment {
     variables = {
@@ -67,7 +75,8 @@ resource "aws_lambda_function" "upload" {
   depends_on = [
     aws_iam_role_policy_attachment.upload_basic_execution,
     aws_iam_role_policy_attachment.upload_vpc_access,
-    aws_iam_role_policy_attachment.upload_custom
+    aws_iam_role_policy_attachment.upload_custom,
+    aws_iam_role_policy_attachment.upload_xray
   ]
 
   tags = {
@@ -85,8 +94,14 @@ resource "aws_lambda_function" "processor" {
   handler = "index.lambda_handler"
   runtime = "python3.12"
 
-  timeout     = 60
-  memory_size = 256
+  timeout                        = 60
+  memory_size                    = 256
+  reserved_concurrent_executions = -1
+  kms_key_arn                    = aws_kms_key.lambda.arn
+
+  tracing_config {
+    mode = "Active"
+  }
 
   environment {
     variables = {
@@ -112,7 +127,8 @@ resource "aws_lambda_function" "processor" {
   depends_on = [
     aws_iam_role_policy_attachment.processor_basic_execution,
     aws_iam_role_policy_attachment.processor_vpc_access,
-    aws_iam_role_policy_attachment.processor_custom
+    aws_iam_role_policy_attachment.processor_custom,
+    aws_iam_role_policy_attachment.processor_xray
   ]
 
   tags = {
