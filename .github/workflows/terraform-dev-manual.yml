@@ -9,10 +9,11 @@ on:
         type: choice
         options:
           - import-budget
+          - plan
           - apply
           - destroy
       confirmation:
-        description: Escriba IMPORT, APPLY o DESTROY según la operación elegida
+        description: Escriba IMPORT, PLAN, APPLY o DESTROY según la operación elegida
         required: true
         type: string
 
@@ -44,6 +45,9 @@ jobs:
           case "$OPERATION" in
             import-budget)
               expected="IMPORT"
+              ;;
+            plan)
+              expected="PLAN"
               ;;
             apply)
               expected="APPLY"
@@ -79,6 +83,7 @@ jobs:
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.16.4"
+          terraform_wrapper: false
 
       - name: Inicializar backend remoto
         run: terraform -chdir=terraform init -input=false -reconfigure -backend-config=../environments/dev.backend.hcl
@@ -122,15 +127,34 @@ jobs:
 
           terraform -chdir=terraform show -no-color tfplan
 
-      - name: Ejecutar plan aprobado
-        if: inputs.operation != 'import-budget'
-        run: terraform -chdir=terraform apply -input=false -auto-approve tfplan
+      - name: Ejecutar plan de la operacion confirmada
+        if: inputs.operation == 'apply' || inputs.operation == 'destroy'
+        run: terraform -chdir=terraform apply -input=false tfplan
 
       - name: Instalar Ansible para publicar el frontend
         if: inputs.operation == 'apply'
         run: |
           python -m pip install --disable-pip-version-check ansible-core boto3 botocore
           ansible-galaxy collection install -r ansible/requirements.yml
+
+      - name: Ejecutar migraciones de PostgreSQL
+        if: inputs.operation == 'apply'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          database_config="$(terraform -chdir=terraform output -json database_migration_config)"
+
+          cluster_arn="$(jq -er '.cluster_arn | select(type == "string" and length > 0)' <<< "$database_config")"
+          secret_arn="$(jq -er '.secret_arn | select(type == "string" and length > 0)' <<< "$database_config")"
+          database_name="$(jq -er '.database | select(type == "string" and length > 0)' <<< "$database_config")"
+
+          python scripts/migrate_database.py \
+            --apply \
+            --region "${AWS_REGION:?}" \
+            --cluster-arn "$cluster_arn" \
+            --secret-arn "$secret_arn" \
+            --database "$database_name"
 
       - name: Publicar frontend con Ansible
         if: inputs.operation == 'apply'
@@ -141,9 +165,15 @@ jobs:
           frontend_bucket="$(terraform -chdir=terraform output -raw frontend_bucket_name)"
           api_url="$(terraform -chdir=terraform output -raw api_url)"
           distribution_id="$(terraform -chdir=terraform output -raw frontend_distribution_id)"
+          cognito_client_id="$(terraform -chdir=terraform output -raw cognito_client_id)"
+          cognito_domain="$(terraform -chdir=terraform output -raw cognito_domain)"
+          frontend_kms_key_arn="$(terraform -chdir=terraform output -raw frontend_kms_key_arn)"
 
           ansible-playbook ansible/deploy_frontend.yml \
             -e "frontend_bucket=$frontend_bucket" \
             -e "api_url=$api_url" \
             -e "cloudfront_distribution_id=$distribution_id" \
+            -e "cognito_client_id=$cognito_client_id" \
+            -e "cognito_domain=$cognito_domain" \
+            -e "frontend_kms_key_arn=$frontend_kms_key_arn" \
             -e "environment=dev"

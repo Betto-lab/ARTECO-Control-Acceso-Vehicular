@@ -1,3 +1,4 @@
+
 ---
 - name: Publicar frontend ARTECO
   hosts: localhost
@@ -22,12 +23,13 @@
           - frontend_bucket | default('') | length > 0
           - api_url | default('') | length > 0
           - cloudfront_distribution_id | default('') | length > 0
-        fail_msg: >-
-          Debe proporcionar frontend_bucket, api_url y
-          cloudfront_distribution_id desde las salidas de Terraform.
+          - cognito_client_id | default('') | length > 0
+          - cognito_domain | default('') | length > 0
+          - frontend_kms_key_arn | default('') | length > 0
+        fail_msg: "Faltan salidas requeridas de Terraform."
 
   tasks:
-    - name: Cargar archivos estáticos en el bucket privado
+    - name: Cargar archivos estaticos en el bucket privado
       amazon.aws.s3_object:
         region: "{{ aws_region }}"
         bucket: "{{ frontend_bucket }}"
@@ -37,24 +39,32 @@
         headers:
           ContentType: "{{ item.content_type }}"
         encrypt: true
+        encryption_mode: aws:kms
+        encryption_kms_key_id: "{{ frontend_kms_key_arn }}"
       loop: "{{ frontend_assets }}"
       loop_control:
         label: "{{ item.key }}"
 
-    - name: Publicar configuración generada para el ambiente
+    - name: Publicar configuracion del ambiente
       amazon.aws.s3_object:
         region: "{{ aws_region }}"
         bucket: "{{ frontend_bucket }}"
         object: config.js
         content: >-
-          window.ARTECO_CONFIG = {{ {'api_url': api_url,
-          'environment': environment | default('dev')} | to_json }};
+          window.ARTECO_CONFIG = {{ {
+          'api_url': api_url,
+          'environment': environment | default('dev'),
+          'cognito_client_id': cognito_client_id,
+          'cognito_domain': cognito_domain
+          } | to_json }};
         mode: put
         headers:
           ContentType: application/javascript; charset=utf-8
         encrypt: true
+        encryption_mode: aws:kms
+        encryption_kms_key_id: "{{ frontend_kms_key_arn }}"
 
-    - name: Invalidar caché de CloudFront
+    - name: Invalidar cache de CloudFront
       community.aws.cloudfront_invalidation:
         distribution_id: "{{ cloudfront_distribution_id }}"
         target_paths:
