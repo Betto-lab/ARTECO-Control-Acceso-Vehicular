@@ -7,13 +7,14 @@ resource "aws_secretsmanager_secret" "twilio" {
   count                   = local.whatsapp_enabled ? 1 : 0
   name                    = "${var.project_name}/${var.environment}/twilio"
   description             = "Private Twilio WhatsApp Sandbox credentials"
+  kms_key_id              = aws_kms_key.lambda.arn
   recovery_window_in_days = 7
 }
 
 resource "aws_cloudwatch_log_group" "whatsapp" {
   count             = local.whatsapp_enabled ? 1 : 0
   name              = "/aws/lambda/${local.whatsapp_name}"
-  retention_in_days = 7
+  retention_in_days = 365
   kms_key_id        = aws_kms_key.lambda.arn
 }
 
@@ -46,6 +47,11 @@ resource "aws_iam_policy" "whatsapp" {
         Resource = "${aws_cloudwatch_log_group.whatsapp[0].arn}:*"
       },
       {
+        Effect   = "Allow"
+        Action   = ["sqs:SendMessage"]
+        Resource = aws_sqs_queue.whatsapp_dlq[0].arn
+      },
+      {
         Effect   = "Deny"
         Action   = ["iam:*", "sts:AssumeRole"]
         Resource = "*"
@@ -58,7 +64,7 @@ resource "aws_iam_role" "whatsapp" {
   count                = local.whatsapp_enabled ? 1 : 0
   name                 = "${local.whatsapp_name}-role"
   assume_role_policy   = data.aws_iam_policy_document.lambda_assume_role.json
-  permissions_boundary = aws_iam_policy.whatsapp[0].arn
+  permissions_boundary = aws_iam_policy.whatsapp_boundary[0].arn
 }
 
 resource "aws_iam_role_policy_attachment" "whatsapp" {
@@ -85,6 +91,14 @@ resource "aws_lambda_function" "whatsapp" {
   runtime     = "python3.12"
   timeout     = 45
   memory_size = 256
+
+  dead_letter_config {
+    target_arn = aws_sqs_queue.whatsapp_dlq[0].arn
+  }
+
+  tracing_config {
+    mode = "Active"
+  }
   kms_key_arn = aws_kms_key.lambda.arn
 
   environment {
@@ -98,6 +112,8 @@ resource "aws_lambda_function" "whatsapp" {
 
   depends_on = [
     aws_iam_role_policy_attachment.whatsapp,
+    aws_iam_role_policy.whatsapp_xray,
+    aws_iam_role_policy.whatsapp_secret_kms,
     aws_cloudwatch_log_group.whatsapp
   ]
 }
@@ -130,4 +146,79 @@ resource "aws_cloudwatch_event_target" "whatsapp" {
   }
 
   depends_on = [aws_lambda_permission.whatsapp_eventbridge]
+}
+
+data "aws_iam_policy_document" "whatsapp_xray" {
+  count = local.whatsapp_enabled ? 1 : 0
+
+  statement {
+    sid    = "WriteTracing"
+    effect = "Allow"
+
+    actions = [
+      "xray:PutTraceSegments",
+      "xray:PutTelemetryRecords"
+    ]
+
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestedRegion"
+      values   = [var.aws_region]
+    }
+  }
+}
+
+data "aws_iam_policy_document" "whatsapp_secret_kms" {
+  count = local.whatsapp_enabled ? 1 : 0
+
+  statement {
+    sid       = "DecryptTwilioSecret"
+    effect    = "Allow"
+    actions   = ["kms:Decrypt"]
+    resources = [aws_kms_key.lambda.arn]
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["secretsmanager.${var.aws_region}.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:EncryptionContext:SecretARN"
+      values   = [aws_secretsmanager_secret.twilio[0].arn]
+    }
+  }
+}
+
+data "aws_iam_policy_document" "whatsapp_boundary" {
+  count = local.whatsapp_enabled ? 1 : 0
+
+  source_policy_documents = [
+    aws_iam_policy.whatsapp[0].policy,
+    data.aws_iam_policy_document.whatsapp_xray[0].json,
+    data.aws_iam_policy_document.whatsapp_secret_kms[0].json
+  ]
+}
+
+resource "aws_iam_policy" "whatsapp_boundary" {
+  count  = local.whatsapp_enabled ? 1 : 0
+  name   = "${local.whatsapp_name}-boundary"
+  policy = data.aws_iam_policy_document.whatsapp_boundary[0].json
+}
+
+resource "aws_iam_role_policy" "whatsapp_xray" {
+  count  = local.whatsapp_enabled ? 1 : 0
+  name   = "${local.whatsapp_name}-xray"
+  role   = aws_iam_role.whatsapp[0].id
+  policy = data.aws_iam_policy_document.whatsapp_xray[0].json
+}
+
+resource "aws_iam_role_policy" "whatsapp_secret_kms" {
+  count  = local.whatsapp_enabled ? 1 : 0
+  name   = "${local.whatsapp_name}-secret-kms"
+  role   = aws_iam_role.whatsapp[0].id
+  policy = data.aws_iam_policy_document.whatsapp_secret_kms[0].json
 }
